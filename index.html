@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>みのべ 職員ポータル</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 職員室の朝。落ち着いて、迷わず、大きな文字で
+   IDEA: 職員室の入口にある「下駄箱」— 役割ごとに自分の段を見て、使う道具を取りに行く
+   PICTURE: 大きなツールの札(カード)そのものが主役。役割で絞り込む
+   COLOUR/TYPE: 白地、深い藍(連絡ふりわけと共通)、札ごとに色 / Zen Maru Gothic + BIZ UDPGothic
+   LAYOUT: 上に日付と役割、下にツールの札。iPadで2列、スマホで1列 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101820);--ink:light-dark(#1c2733,#e8eef4);--muted:light-dark(#5d6b7a,#9fb0c0);--line:light-dark(#d5dbe3,#2a3a4a);--card:light-dark(#ffffff,#16222e);--accent:light-dark(#1f5f8b,#7fb6dc);--band:light-dark(#1f5f8b,#0c2c44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "BIZ UDPGothic",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Zen Maru Gothic","BIZ UDPGothic",sans-serif;margin:0}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+button,a.btn{font:inherit;min-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid #f2a33a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff;padding:28px 0 22px}
+.top .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:clamp(30px,5vw,44px);line-height:1.1;font-weight:900}
+.top .date{font-size:20px;font-weight:700;white-space:nowrap}
+.top .sub{font-size:15px;opacity:.85;margin-top:4px}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <h1>みのべ 職員ポータル</h1>
+      <div class="sub">使いたいツールを選んでください</div>
+    </div>
+    <div class="date" id="today"></div>
+  </div>
+</header>
+
+<style>
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:18px;padding:24px 0 32px}
+.tool{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 2px 0 var(--line)}
+.tool .head{padding:20px 22px 16px;color:#fff;display:flex;gap:14px;align-items:center}
+.tool .head svg{flex:none;width:46px;height:46px}
+.tool h3{font-size:26px;line-height:1.15}
+.tool .body{padding:16px 22px 20px;display:flex;flex-direction:column;gap:12px;flex:1}
+.tool .what{margin:0}
+.tool .who{margin:0;font-size:14px;color:var(--muted)}
+.tool .acts{margin-top:auto;display:flex;flex-wrap:wrap;gap:10px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:12px;padding:10px 22px;font-weight:700;color:#fff;flex:1 1 auto}
+a.btn.sub{background:none;border:2px solid #b5523b;color:var(--ink)}
+.note{font-size:14px;color:var(--muted);margin:0}
+.empty{padding:30px;border:2px dashed var(--line);border-radius:18px;text-align:center;color:var(--muted)}
+</style>
+<main class="wrap">
+  <div class="tools" id="tools"></div>
+</main>
+
+<style>
+.foot{border-top:1px solid var(--line);padding:18px 0 30px;font-size:14px;color:var(--muted)}
+.foot p{margin:0 0 4px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+<footer class="foot">
+  <div class="wrap">
+    <p>ツールの追加・不具合の連絡は事務長まで。</p>
+    <p id="keynote"></p>
+  </div>
+</footer>
+<div id="toast" role="status"></div>
+
+<script>
+{
+  // ここにツールを足すと入口に札が増えます
+  const ROLES = [
+    {id:'all', name:'すべて'},
+    {id:'tannin', name:'担任'},
+    {id:'jimu', name:'事務・管理職'},
+    {id:'azukari', name:'預かり保育'}
+  ];
+  const TOOLS = [
+    {
+      id:'renraku', name:'連絡ふりわけ', color:'#1f5f8b',
+      what:'れんらくアプリの連絡を、クラス・バス・にこにこ・課外ごとに振り分けて確認・印刷します。',
+      who:'担任 / 事務 / 預かり保育',
+      roles:['tannin','jimu','azukari'],
+      url:'https://claude.ai/artifact/7QgkHTxx3DPJJopVGtPtmN',
+      icon:'<rect x="6" y="8" width="34" height="30" rx="4" fill="#fff" opacity=".95"/><path d="M12 16h22M12 23h16M12 30h19" stroke="#1f5f8b" stroke-width="3" stroke-linecap="round"/>'
+    },
+    {
+      id:'shuuan', name:'週案作成', color:'#3d7a3a',
+      what:'学年ごとに、1日単位で週案(週間保育案)を組み立てます。',
+      who:'担任',
+      roles:['tannin','jimu'],
+      url:'https://claude.ai/artifact/A1ATGBpWJ4AVVL1H1EFwRK',
+      icon:'<rect x="6" y="10" width="34" height="28" rx="4" fill="#fff" opacity=".95"/><path d="M6 18h34" stroke="#3d7a3a" stroke-width="3"/><path d="M14 6v8M32 6v8" stroke="#fff" stroke-width="4" stroke-linecap="round"/><rect x="11" y="23" width="7" height="5" rx="1" fill="#3d7a3a"/><rect x="21" y="23" width="7" height="5" rx="1" fill="#3d7a3a"/><rect x="11" y="30" width="7" height="5" rx="1" fill="#3d7a3a"/>'
+    },
+    {
+      id:'touen', name:'登園届', color:'#b5523b',
+      what:'保護者から届いた登園届の確認と、感染症のお休み名簿の登録・照合をします。',
+      who:'担任 / 事務',
+      roles:['tannin','jimu'],
+      url:'https://minobekindergarten.github.io/touen/staff.html',
+      keyed:true,
+      parentUrl:'https://minobekindergarten.github.io/touen/',
+      icon:'<path d="M10 6h20l8 8v26H10z" fill="#fff" opacity=".95"/><path d="M30 6v8h8" fill="none" stroke="#b5523b" stroke-width="2"/><path d="M16 26l5 5 10-11" fill="none" stroke="#b5523b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+    },
+    {
+      id:'yasumi', name:'休み申請', color:'#7b4f9d',
+      what:'有給休暇・欠勤・遅刻・早退の申請、今日の休みの確認、申請書(PDF)の出力をします。ログインは不要で、名前を選ぶだけです。',
+      who:'全職員(正職員・パート)',
+      roles:['tannin','jimu','azukari'],
+      url:'https://script.google.com/macros/s/AKfycbxjlNRIleRZx8MVyA-D9N8hZU1SxrDiz47U44vc0h8WYlpMZY2EgHhyYtDFcNqUvqO_/exec',
+      icon:'<circle cx="23" cy="23" r="19" fill="#fff" opacity=".95"/><path d="M27 11a12 12 0 1 0 8 20 10 10 0 0 1-8-20z" fill="#7b4f9d"/>'
+    }
+  ];
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  // 日付(和暦)
+  const d = new Date();
+  const wd = '日月火水木金土'[d.getDay()];
+  document.getElementById('today').textContent =
+    `令和${d.getFullYear()-2018}年${d.getMonth()+1}月${d.getDate()}日(${wd})`;
+
+  // 鍵:入口のURL末尾 #key=… を、鍵が必要なツールへ引き継ぐ
+  const m = location.hash.match(/key=([^&]+)/);
+  const KEY = m ? m[1] : '';
+  document.getElementById('keynote').textContent = KEY
+    ? '職員用の鍵つきで開いています。このページのリンクは職員以外に渡さないでください。'
+    : '鍵なしで開いています。登園届は、職員用の鍵つきリンクから入口を開くとそのまま入れます。';
+
+  // 役割の絞り込みは今は使わない(ツールが増えたら ROLES と roles を使って復活できる)
+  const tools = document.getElementById('tools');
+
+  const linkOf = t => t.keyed && KEY ? `${t.url}#key=${encodeURIComponent(decodeURIComponent(KEY))}` : t.url;
+
+  const render = () => {
+    const list = TOOLS;
+    tools.innerHTML = list.length ? list.map(t => `
+      <article class="tool">
+        <div class="head" style="background:${t.color}">
+          <svg viewBox="0 0 46 46" aria-hidden="true">${t.icon}</svg>
+          <h3>${esc(t.name)}</h3>
+        </div>
+        <div class="body">
+          <p class="what">${esc(t.what)}</p>
+          <p class="who">主に使う人:${esc(t.who)}</p>
+          <div class="acts">
+            <a class="btn" style="background:${t.color}" href="${esc(linkOf(t))}">開く</a>
+            ${t.parentUrl ? `<a class="btn sub" href="${esc(t.parentUrl)}" target="_blank" rel="noopener">保護者用サイト</a>` : ''}
+          </div>
+        </div>
+      </article>`).join('')
+      : '<div class="empty">この役割で使うツールはまだありません。</div>';
+  };
+
+  const toast = msg => {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('on');
+    clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1800);
+  };
+
+  render();
+}
+</script>
+</body>
+</html>
