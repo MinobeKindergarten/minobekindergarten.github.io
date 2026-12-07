@@ -32,6 +32,8 @@ button,a.btn{font:inherit;min-height:44px;cursor:pointer}
 .top h1{font-size:clamp(30px,5vw,44px);line-height:1.1;font-weight:900}
 .top .date{font-size:20px;font-weight:700;white-space:nowrap}
 .top .sub{font-size:15px;opacity:.85;margin-top:4px}
+.top .hr{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top .out{background:none;border:2px solid rgba(255,255,255,.7);color:#fff;border-radius:10px;padding:4px 14px;font-weight:700;font-size:15px}
 </style>
 <header class="top">
   <div class="wrap">
@@ -39,7 +41,10 @@ button,a.btn{font:inherit;min-height:44px;cursor:pointer}
       <h1>みのべ 職員ポータル</h1>
       <div class="sub">使いたいツールを選んでください</div>
     </div>
-    <div class="date" id="today"></div>
+    <div class="hr">
+      <div class="date" id="today"></div>
+      <button class="out" id="logout" hidden>ログアウト</button>
+    </div>
   </div>
 </header>
 
@@ -58,7 +63,25 @@ a.btn.sub{background:none;border:2px solid #b5523b;color:var(--ink)}
 .note{font-size:14px;color:var(--muted);margin:0}
 .empty{padding:30px;border:2px dashed var(--line);border-radius:18px;text-align:center;color:var(--muted)}
 </style>
-<main class="wrap">
+<style>
+.gate{max-width:460px;margin:40px auto;padding:28px 26px;background:var(--card);border:1px solid var(--line);border-radius:18px}
+.gate h2{font-size:24px;margin-bottom:6px}
+.gate p{margin:0 0 16px;color:var(--muted);font-size:15px}
+.gate label{display:block;font-weight:700;margin-bottom:6px}
+.gate input{width:100%;font:inherit;font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.gate button{margin-top:14px;width:100%;background:var(--accent);color:light-dark(#fff,#101820);border:0;border-radius:12px;font-weight:700;font-size:18px}
+.gate .err{color:#b5523b;font-weight:700;margin-top:10px;min-height:1.5em}
+</style>
+<form class="gate wrap" id="gate" hidden autocomplete="off">
+  <h2>合言葉を入れてください</h2>
+  <p>この端末で一度入れると、次からは入力しなくても開けます。</p>
+  <label for="kin">合言葉</label>
+  <input id="kin" type="password" autocomplete="off" required>
+  <button type="submit">入る</button>
+  <div class="err" id="gerr"></div>
+</form>
+
+<main class="wrap" id="main" hidden>
   <div class="tools" id="tools"></div>
 </main>
 
@@ -130,17 +153,40 @@ a.btn.sub{background:none;border:2px solid #b5523b;color:var(--ink)}
   document.getElementById('today').textContent =
     `令和${d.getFullYear()-2018}年${d.getMonth()+1}月${d.getDate()}日(${wd})`;
 
-  // 鍵:入口のURL末尾 #key=… を、鍵が必要なツールへ引き継ぐ
+  // 鍵:入口で一度入れた合言葉をこの端末に保存し、各ツールへ渡す
+  // (各ツールの裏側=Apps Script でも同じ合言葉を確認している。ここで外しても守りにはならない)
+  const STORE = 'minobe-staff-key';
+  const load = () => { try { return localStorage.getItem(STORE) || ''; } catch(e) { return ''; } };
+  const save = v => { try { v ? localStorage.setItem(STORE, v) : localStorage.removeItem(STORE); } catch(e) {} };
+  // 移行期間:今までの #key=… つきリンクで開いた場合も保存して、アドレス欄から消す
   const m = location.hash.match(/key=([^&]+)/);
-  const KEY = m ? m[1] : '';
-  document.getElementById('keynote').textContent = KEY
-    ? '職員用の鍵つきで開いています。このページのリンクは職員以外に渡さないでください。'
-    : '鍵なしで開いています。登園届は、職員用の鍵つきリンクから入口を開くとそのまま入れます。';
+  if (m) { save(decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); }
+  let KEY = load();
+
+  const gate = document.getElementById('gate');
+  const main = document.getElementById('main');
+  const out = document.getElementById('logout');
+  const show = () => {
+    const ok = !!KEY;
+    gate.hidden = ok; main.hidden = !ok; out.hidden = !ok;
+    document.getElementById('keynote').textContent = ok
+      ? 'この端末は合言葉が保存されています。共用の端末で使い終わったら「ログアウト」を押してください。'
+      : '';
+    if (!ok) setTimeout(() => document.getElementById('kin').focus(), 0);
+  };
+  gate.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = document.getElementById('kin').value.trim();
+    if (!v) { document.getElementById('gerr').textContent = '合言葉を入れてください'; return; }
+    save(v); KEY = v; document.getElementById('kin').value = ''; document.getElementById('gerr').textContent = '';
+    show();
+  });
+  out.addEventListener('click', () => { save(''); KEY = ''; show(); });
 
   // 役割の絞り込みは今は使わない(ツールが増えたら ROLES と roles を使って復活できる)
   const tools = document.getElementById('tools');
 
-  const linkOf = t => t.keyed && KEY ? `${t.url}#key=${encodeURIComponent(decodeURIComponent(KEY))}` : t.url;
+  const linkOf = t => t.keyed && KEY ? `${t.url}#key=${encodeURIComponent(KEY)}` : t.url;
 
   const render = () => {
     const list = TOOLS;
@@ -169,6 +215,7 @@ a.btn.sub{background:none;border:2px solid #b5523b;color:var(--ink)}
   };
 
   render();
+  show();
 }
 </script>
 </body>
