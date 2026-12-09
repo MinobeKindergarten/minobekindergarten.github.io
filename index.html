@@ -144,11 +144,12 @@ a.btn.sub{background:none;border:2px solid #b5523b;color:var(--ink)}
       icon:'<rect x="7" y="9" width="32" height="30" rx="3" fill="#fff" opacity=".95"/><path d="M7 17h32" stroke="#c0862b" stroke-width="3"/><path d="M14 24h18M14 30h12" stroke="#c0862b" stroke-width="3" stroke-linecap="round"/><path d="M15 5v8M31 5v8" stroke="#fff" stroke-width="4" stroke-linecap="round"/>'
     },
     {
-      id:'yasumi', name:'休み申請', color:'#7b4f9d',
+      id:'yasumi', name:'休み申請・就業規則', color:'#7b4f9d',
       what:'有給休暇・欠勤・遅刻・早退の申請、今日の休みの確認、申請書(PDF)の出力をします。ログインは不要で、名前を選ぶだけです。',
       who:'全職員(正職員・パート)',
       roles:['tannin','jimu','azukari'],
       url:'https://script.google.com/macros/s/AKfycbz65oGMm6eZ4bbn-u-yRHxznZrbymYCsBx1V7QlUOhmi7rRUgc7PcxzV7CAG4J1bNU/exec',
+      adminUrl:'https://script.google.com/macros/s/AKfycbz65oGMm6eZ4bbn-u-yRHxznZrbymYCsBx1V7QlUOhmi7rRUgc7PcxzV7CAG4J1bNU/exec?page=admin',
       icon:'<circle cx="23" cy="23" r="19" fill="#fff" opacity=".95"/><path d="M27 11a12 12 0 1 0 8 20 10 10 0 0 1-8-20z" fill="#7b4f9d"/>'
     }
   ];
@@ -210,7 +211,8 @@ a.btn.sub{background:none;border:2px solid #b5523b;color:var(--ink)}
           <p class="who">主に使う人:${esc(t.who)}</p>
           <div class="acts">
             <a class="btn" style="background:${t.color}" href="${esc(linkOf(t))}">開く</a>
-            ${t.parentUrl ? `<a class="btn sub" href="${esc(t.parentUrl)}" target="_blank" rel="noopener">保護者用サイト</a>` : ''}
+            ${t.parentUrl ? `<a class="btn sub" style="border-color:${t.color}" href="${esc(t.parentUrl)}" target="_blank" rel="noopener">保護者用サイト</a>` : ''}
+            ${t.adminUrl ? `<a class="btn sub" style="border-color:${t.color}" href="${esc(t.adminUrl)}" target="_blank" rel="noopener" title="事務の管理者アカウントでログインしているときだけ開けます">管理者用</a>` : ''}
           </div>
         </div>
       </article>`).join('')
