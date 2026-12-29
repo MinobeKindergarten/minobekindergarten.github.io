@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>休み申請 管理|みのべ幼稚園</title>
+<style>
+  body{margin:0;background:#FFFCF4;color:#3A3226;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;line-height:1.7}
+  .box{padding:24px}
+  .g{font-size:44px}
+  button{margin-top:12px;border:none;border-radius:10px;padding:10px 18px;font-size:15px;font-weight:bold;background:#3A3226;color:#fff;font-family:inherit}
+</style>
+</head>
+<body>
+<div class="box"><div class="g">🦒</div><div id="m">読み込み中…</div></div>
+<script>
+/* 管理画面の入れ物です。最新の管理画面を Apps Script から取ってきて表示します。
+   管理職の合言葉は、職員ポータルの入口で入れたもの(この端末に保存)を使います。ここには書きません */
+(function(){
+  var API = 'https://script.google.com/macros/s/AKfycbz65oGMm6eZ4bbn-u-yRHxznZrbymYCsBx1V7QlUOhmi7rRUgc7PcxzV7CAG4J1bNU/exec';
+  var K = '';
+  try { K = localStorage.getItem('minobe-admin-key') || ''; } catch (x) {}
+  if (!K) { location.replace('../'); return; }
+  function fail(){
+    document.getElementById('m').innerHTML = '読み込めませんでした。<br>電波の良い場所で、もう一度開いてください。<br><button type="button" onclick="location.reload()">再読み込み</button>';
+  }
+  fetch(API, { method:'POST', body: JSON.stringify({fn:'getPage', args:['admin']}), headers:{'Content-Type':'text/plain;charset=utf-8'} })
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if(!j.ok || typeof j.result !== 'string') throw new Error(j.error || 'no page');
+      document.open(); document.write(j.result); document.close();
+    })
+    .catch(fail);
+})();
+</script>
+</body>
+</html>
