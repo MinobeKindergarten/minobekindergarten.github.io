@@ -71,14 +71,19 @@ a.btn.sub{background:none;border:2px solid #b5523b;color:var(--ink)}
 .gate input{width:100%;font:inherit;font-size:18px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .gate button{margin-top:14px;width:100%;background:var(--accent);color:light-dark(#fff,#101820);border:0;border-radius:12px;font-weight:700;font-size:18px}
 .gate .err{color:#b5523b;font-weight:700;margin-top:10px;min-height:1.5em}
+.gate .mode{margin-top:6px;background:none;border:0;color:var(--muted);text-decoration:underline;font-size:15px;font-weight:400}
+.gate.admin{border-color:#7b4f9d;border-width:2px}
+.gate .badge{display:inline-block;background:#7b4f9d;color:#fff;border-radius:8px;padding:2px 10px;font-size:14px;margin-bottom:8px}
 </style>
 <form class="gate wrap" id="gate" hidden autocomplete="off">
+  <span class="badge" id="gbadge" hidden>管理職として入る</span>
   <h2>合言葉を入れてください</h2>
-  <p>この端末で一度入れると、次からは入力しなくても開けます。</p>
-  <label for="kin">合言葉</label>
+  <p id="gdesc">この端末で一度入れると、次からは入力しなくても開けます。</p>
+  <label for="kin" id="glabel">職員の合言葉</label>
   <input id="kin" type="password" autocomplete="off" required>
   <button type="submit">入る</button>
   <div class="err" id="gerr"></div>
+  <button type="button" class="mode" id="gmode">管理職の方はこちら</button>
 </form>
 
 <main class="wrap" id="main" hidden>
@@ -140,8 +145,8 @@ a.btn.sub{background:none;border:2px solid #b5523b;color:var(--ink)}
       what:'有給休暇・欠勤・遅刻・早退の申請、今日の休みの確認、申請書(PDF)の出力をします。ログインは不要で、名前を選ぶだけです。',
       who:'全職員(正職員・パート)',
       roles:['tannin','jimu','azukari'],
-      url:'https://script.google.com/macros/s/AKfycbz65oGMm6eZ4bbn-u-yRHxznZrbymYCsBx1V7QlUOhmi7rRUgc7PcxzV7CAG4J1bNU/exec',
-      adminUrl:'https://script.google.com/macros/s/AKfycbz65oGMm6eZ4bbn-u-yRHxznZrbymYCsBx1V7QlUOhmi7rRUgc7PcxzV7CAG4J1bNU/exec?page=admin',
+      url:'https://minobekindergarten.github.io/yasumi/',
+      adminUrl:'https://minobekindergarten.github.io/yasumi/admin.html',
       icon:'<circle cx="23" cy="23" r="19" fill="#fff" opacity=".95"/><path d="M27 11a12 12 0 1 0 8 20 10 10 0 0 1-8-20z" fill="#7b4f9d"/>'
     },
     {
@@ -164,61 +169,87 @@ a.btn.sub{background:none;border:2px solid #b5523b;color:var(--ink)}
 
   // 鍵:入口で一度入れた合言葉をこの端末に保存し、各ツールへ渡す
   // (各ツールの裏側=Apps Script でも同じ合言葉を確認している。ここで外しても守りにはならない)
-  const STORE = 'minobe-staff-key';
-  const load = () => { try { return localStorage.getItem(STORE) || ''; } catch(e) { return ''; } };
-  const save = v => { try { v ? localStorage.setItem(STORE, v) : localStorage.removeItem(STORE); } catch(e) {} };
-  // 今までの #key=… つきリンクで開いた場合も保存して、アドレス欄から消す
+  // 入口で「職員」と「管理職」を振り分ける。管理職の合言葉は職員用の機能も全部使える
+  //   minobe-staff-key … 各ツールが読む合言葉(管理職のときは管理職の合言葉が入る)
+  //   minobe-admin-key … 管理職のときだけ保存(休み申請の管理画面・行事アーカイブの管理操作が読む)
+  //   minobe-role      … staff / admin
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch(e) { return ''; } };
+  const STORE = 'minobe-staff-key', ADM = 'minobe-admin-key', ROLE = 'minobe-role';
+  const saveAll = (v, role) => { ls(STORE, v); ls(ADM, role === 'admin' ? v : ''); ls(ROLE, v ? role : ''); };
+  // 今までの #key=… つきリンクで開いた場合も保存して、アドレス欄から消す(職員扱い)
   const m = location.hash.match(/key=([^&]+)/);
-  if (m) { save(decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); }
-  let KEY = load();
+  if (m) { saveAll(decodeURIComponent(m[1]), 'staff'); history.replaceState(null, '', location.pathname); }
+  let KEY = ls(STORE);
+  let ROLE_NOW = KEY ? (ls(ROLE) === 'admin' && ls(ADM) ? 'admin' : 'staff') : '';
+  let mode = 'staff';
 
   const gate = document.getElementById('gate');
   const main = document.getElementById('main');
   const out = document.getElementById('logout');
+  const isAdmin = () => ROLE_NOW === 'admin';
   const show = () => {
     const ok = !!KEY;
     gate.hidden = ok; main.hidden = !ok; out.hidden = !ok;
     document.getElementById('keynote').textContent = ok
-      ? 'この端末は合言葉が保存されています。共用の端末で使い終わったら「ログアウト」を押してください。'
+      ? (isAdmin() ? '管理職として入っています。' : '') + 'この端末は合言葉が保存されています。共用の端末で使い終わったら「ログアウト」を押してください。'
       : '';
+    if (ok) render();
     if (!ok) setTimeout(() => document.getElementById('kin').focus(), 0);
   };
-  // 合言葉が正しいかを、登園届の Apps Script(staffLogin)に問い合わせて確かめる。
-  // 合言葉の本体はスクリプト プロパティ STAFF_KEY にあり、このページには書かない
+  const setMode = md => {
+    mode = md;
+    const ad = md === 'admin';
+    gate.classList.toggle('admin', ad);
+    document.getElementById('gbadge').hidden = !ad;
+    document.getElementById('glabel').textContent = ad ? '管理職の合言葉' : '職員の合言葉';
+    document.getElementById('gdesc').textContent = ad
+      ? '管理職の合言葉で入ると、職員用の機能に加えて管理者用の画面も開けます。続けて間違えると10分間入れなくなります。'
+      : 'この端末で一度入れると、次からは入力しなくても開けます。';
+    document.getElementById('gmode').textContent = ad ? '職員として入る' : '管理職の方はこちら';
+    gerr.textContent = '';
+    document.getElementById('kin').focus();
+  };
+  // 合言葉の本体は各 Apps Script のスクリプト プロパティ(STAFF_KEY / ADMIN_KEY)にあり、このページには書かない
+  //   職員の合言葉 → 登園届の staffLogin で確認
+  //   管理職の合言葉 → 休み申請の adminLogin で確認(間違いが続くと10分止まる)
   const CHECK_API = 'https://script.google.com/macros/s/AKfycbwtD8fDf_ubFphN6kj64tBin1laTfNeqz1tM4ZT9UcjgBDPi-WET2E7BPWSvJ51fXIa/exec';
-  const verify = async v => {
-    const r = await fetch(CHECK_API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify({ fn:'staffLogin', args:[v] }) });
+  const ADMIN_API = 'https://script.google.com/macros/s/AKfycbz65oGMm6eZ4bbn-u-yRHxznZrbymYCsBx1V7QlUOhmi7rRUgc7PcxzV7CAG4J1bNU/exec';
+  const ask = async (api, fn, v) => {
+    const r = await fetch(api, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ fn, args:[v] }) });
     const j = await r.json();
+    if (j && j.ok === false && j.error) throw Object.assign(new Error(j.error), { server:true });
     return !!(j && j.ok && j.result === true);
   };
+  const verify = (v, role) => role === 'admin' ? ask(ADMIN_API, 'adminLogin', v) : ask(CHECK_API, 'staffLogin', v);
   const gerr = document.getElementById('gerr');
   const gbtn = gate.querySelector('button[type=submit]');
+  document.getElementById('gmode').addEventListener('click', () => setMode(mode === 'admin' ? 'staff' : 'admin'));
   gate.addEventListener('submit', async e => {
     e.preventDefault();
     const v = document.getElementById('kin').value.trim();
     if (!v) { gerr.textContent = '合言葉を入れてください'; return; }
     gbtn.disabled = true; gbtn.textContent = '確認しています…'; gerr.textContent = '';
     try {
-      if (await verify(v)) {
-        save(v); KEY = v; document.getElementById('kin').value = '';
+      if (await verify(v, mode)) {
+        saveAll(v, mode); KEY = v; ROLE_NOW = mode; document.getElementById('kin').value = '';
         show();
       } else {
-        gerr.textContent = '合言葉が違います';
+        gerr.textContent = mode === 'admin' ? '管理職の合言葉が違います' : '合言葉が違います';
       }
     } catch (err) {
-      gerr.textContent = '確認できませんでした。電波の良い場所で、もう一度お試しください';
+      gerr.textContent = err.server ? err.message : '確認できませんでした。電波の良い場所で、もう一度お試しください';
     } finally {
       gbtn.disabled = false; gbtn.textContent = '入る';
     }
   });
   // 保存済みの合言葉が古くなっていたら(合言葉を変えたあと等)、入力画面に戻す
   if (KEY) {
-    verify(KEY).then(ok => {
-      if (!ok) { save(''); KEY = ''; show(); gerr.textContent = '合言葉が変わりました。新しい合言葉を入れてください'; }
+    verify(KEY, ROLE_NOW).then(ok => {
+      if (!ok) { saveAll('', ''); KEY = ''; ROLE_NOW = ''; show(); gerr.textContent = '合言葉が変わりました。新しい合言葉を入れてください'; }
     }).catch(() => {});
   }
-  out.addEventListener('click', () => { save(''); KEY = ''; show(); });
+  out.addEventListener('click', () => { saveAll('', ''); KEY = ''; ROLE_NOW = ''; setMode('staff'); show(); });
 
   // 役割の絞り込みは今は使わない(ツールが増えたら ROLES と roles を使って復活できる)
   const tools = document.getElementById('tools');
@@ -240,7 +271,7 @@ a.btn.sub{background:none;border:2px solid #b5523b;color:var(--ink)}
           <div class="acts">
             <a class="btn" style="background:${t.color}" href="${esc(linkOf(t))}">開く</a>
             ${t.parentUrl ? `<a class="btn sub" style="border-color:${t.color}" href="${esc(t.parentUrl)}" target="_blank" rel="noopener">保護者用サイト</a>` : ''}
-            ${t.adminUrl ? `<a class="btn sub" style="border-color:${t.color}" href="${esc(t.adminUrl)}" target="_blank" rel="noopener" title="事務の管理者アカウントでログインしているときだけ開けます">管理者用</a>` : ''}
+            ${t.adminUrl && isAdmin() ? `<a class="btn sub" style="border-color:${t.color}" href="${esc(t.adminUrl)}" target="_blank" rel="noopener">管理者用</a>` : ''}
           </div>
         </div>
       </article>`).join('')
