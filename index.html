@@ -183,13 +183,41 @@ a.btn.sub{background:none;border:2px solid #b5523b;color:var(--ink)}
       : '';
     if (!ok) setTimeout(() => document.getElementById('kin').focus(), 0);
   };
-  gate.addEventListener('submit', e => {
+  // 合言葉が正しいかを、登園届の Apps Script(staffLogin)に問い合わせて確かめる。
+  // 合言葉の本体はスクリプト プロパティ STAFF_KEY にあり、このページには書かない
+  const CHECK_API = 'https://script.google.com/macros/s/AKfycbwtD8fDf_ubFphN6kj64tBin1laTfNeqz1tM4ZT9UcjgBDPi-WET2E7BPWSvJ51fXIa/exec';
+  const verify = async v => {
+    const r = await fetch(CHECK_API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ fn:'staffLogin', args:[v] }) });
+    const j = await r.json();
+    return !!(j && j.ok && j.result === true);
+  };
+  const gerr = document.getElementById('gerr');
+  const gbtn = gate.querySelector('button[type=submit]');
+  gate.addEventListener('submit', async e => {
     e.preventDefault();
     const v = document.getElementById('kin').value.trim();
-    if (!v) { document.getElementById('gerr').textContent = '合言葉を入れてください'; return; }
-    save(v); KEY = v; document.getElementById('kin').value = ''; document.getElementById('gerr').textContent = '';
-    show();
+    if (!v) { gerr.textContent = '合言葉を入れてください'; return; }
+    gbtn.disabled = true; gbtn.textContent = '確認しています…'; gerr.textContent = '';
+    try {
+      if (await verify(v)) {
+        save(v); KEY = v; document.getElementById('kin').value = '';
+        show();
+      } else {
+        gerr.textContent = '合言葉が違います';
+      }
+    } catch (err) {
+      gerr.textContent = '確認できませんでした。電波の良い場所で、もう一度お試しください';
+    } finally {
+      gbtn.disabled = false; gbtn.textContent = '入る';
+    }
   });
+  // 保存済みの合言葉が古くなっていたら(合言葉を変えたあと等)、入力画面に戻す
+  if (KEY) {
+    verify(KEY).then(ok => {
+      if (!ok) { save(''); KEY = ''; show(); gerr.textContent = '合言葉が変わりました。新しい合言葉を入れてください'; }
+    }).catch(() => {});
+  }
   out.addEventListener('click', () => { save(''); KEY = ''; show(); });
 
   // 役割の絞り込みは今は使わない(ツールが増えたら ROLES と roles を使って復活できる)
